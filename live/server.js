@@ -29,16 +29,18 @@ function server({ data, mail, secret, vaultKey, secure = true, clock = Date.now,
     if (send) post({ to: email, subject: 'Your rota sign-in code', text: `${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.` });
     return { ok: true };
   }
-  async function signIn({ email, code }) {
+  async function signIn({ email, code, company }) {
     email = String(email || '').trim().toLowerCase(); code = String(code || '').replace(/\s/g, ''); const now = clock(), token = crypto.randomBytes(32).toString('hex');
     const ok = await data.tx(async q => {
       const c = (await q('select * from login_codes where email = $1 order by id desc limit 1 for update', [email]))[0]; if (!c || +c.expires <= now || c.tries >= 5) return false;
       const a = Buffer.from(sign(email + '|' + code)), b = Buffer.from(c.hash); if (!crypto.timingSafeEqual(a, b)) { await q('update login_codes set tries = tries + 1 where id = $1', [c.id]); return false; }
-      const m = (await q('select company_id from members where email = $1 order by company_id limit 1', [email]))[0]; if (!m) return false;
+      // In more than one company: ask which, so nobody ends up working in the wrong one. The code stays good until they pick.
+      const l = await q('select m.company_id, c.name from members m join companies c on c.id = m.company_id where m.email = $1 order by c.name, c.id', [email]); if (l.length > 1 && !company) return { choose: l.map(x => ({ id: x.company_id, name: x.name })) };
+      const m = company ? l.find(x => x.company_id === company) : l[0]; if (!m) return false;
       await q('delete from login_codes where email = $1', [email]); return begin(q, m, email, token, now);
     });
     if (!ok) throw new Stop('That code is wrong or has run out. Ask for a new one.', 401);
-    return { token };
+    return ok.choose ? ok : { token };
   }
   // One-tap sign-in with no code. Only with invented staff: dev.js on one computer, or the locked demo, which gives everyone who taps a login the same session (tokenFor).
   async function testSignIn({ email }) {
@@ -115,7 +117,7 @@ function server({ data, mail, secret, vaultKey, secure = true, clock = Date.now,
         }
         if (p === '/api/doc') { await data.tx(q => who(q, req)); const b = await body(req, 7e6); return reply(200, { message: await act(req, 'addDoc', c => records.addDoc(c, b)) }); }
         const b = await body(req, 1e6);
-        if (p === '/api/code') return reply(200, await askCode(b)); if (p === '/api/login') { const { token } = await signIn(b); return reply(200, { ok: true }, { 'set-cookie': cookie(token, SESSION_LIFE / 1000) }); }
+        if (p === '/api/code') return reply(200, await askCode(b)); if (p === '/api/login') { const { token, choose } = await signIn(b); if (choose) return reply(200, { choose }); return reply(200, { ok: true }, { 'set-cookie': cookie(token, SESSION_LIFE / 1000) }); }
         if (testMail && p === '/api/test-login') { const { token } = await testSignIn(b); return reply(200, { ok: true }, { 'set-cookie': cookie(token, SESSION_LIFE / 1000) }); }
         if (p === '/api/logout') { await signOut(req); return reply(200, { ok: true }, { 'set-cookie': cookie('', 0) }); } if (p === '/api/do') return reply(200, await perform(req, b));
       }

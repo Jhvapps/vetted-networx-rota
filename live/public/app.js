@@ -26,6 +26,12 @@ function signInPage(email = '') {
   $('#main').innerHTML = `<div class="phone"><h1>Sign in to your rota</h1>${email ? `<form class="item" id="codeForm" data-email="${esc(email)}"><p>If <b>${esc(email)}</b> has a login, a six-digit code is on its way. It works for 10 minutes.</p>${testing ? '<p><b>Test version: nothing is really emailed.</b> <a href="/test-mail" target="_blank">See your code here</a></p>' : ''}<label>Code<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label><p id="smsg" class="small red" aria-live="polite"></p><button class="main">Sign in</button><button type="button" data-a="again">Use a different email or get a new code</button></form>` : `<form class="item" id="emailForm"><label>Your email<input id="email" type="email" autocomplete="email" maxlength="200" required></label><p id="smsg" class="small red" aria-live="polite"></p><button class="main">Email me a code</button><p class="small soft">No password needed. Your manager sets up your login.</p></form>`}${testing ? `<div class="item testers"><h2>Test version</h2><p class="soft">Tap one to look around. These people are invented.</p>${[['owner', 'Owner, all sites'], ['manager', 'Manager, Quayside Café'], ['ben', 'Staff, Ben in the kitchen']].map(([k, t]) => `<button class="main" data-a="tester" data-v="${k}@example.com">${t}</button>`).join('')}</div>` : ''}</div>`;
   if (email || !testing) $(email ? '#code' : '#email').focus();
 }
+// Someone in more than one company picks which one to open.
+let entry = null;
+async function enter(v) {
+  const { choose } = await call('/api/login', v); if (!choose) { entry = null; $('#main').innerHTML = ''; return refresh(); }
+  entry = v; $('#main').innerHTML = `<div class="phone"><h1>Which company?</h1><div class="item testers"><p class="soft">You only see the one you pick. Sign out to switch.</p>${choose.map(c => `<button class="main" data-a="company" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}<p id="smsg" class="small red" aria-live="polite"></p><button data-a="again">Start again</button></div></div>`;
+}
 const P = id => R.person(db, id), siteName = id => db.sites.find(s => s.id === id)?.name || db.names[id] || '', shift = id => db.shifts.find(s => s.id === id);
 const mySite = id => db.sites.some(s => s.id === id);
 const here = s => ui.site === 'all' ? db.sites.some(x => x.id === s.site) : s.site === ui.site;
@@ -378,7 +384,7 @@ const act = {
   async dropkey(e, b) { if (sure(b)) { recs = null; send('dropKey', { id: e.id }); } },
   login(e) { loginDlg(db.members.find(x => x.email === e.id)); }, dellogin(e, b) { if (sure(b)) send('delLogin', { email: edit.email }); },
   async history() { try { history = await call('/api/history'); draw(); } catch (x) { toast(x.message); } },
-  again() { signInPage(); }, tester(e) { signing(async () => { await call('/api/test-login', { email: e.v }); $('#main').innerHTML = ''; await refresh(); }); }, async leaveApp() { try { await call('/api/logout', {}); } catch (x) { return toast(x.message); } try { localStorage.removeItem(KEY); } catch { } db = null; ui = {}; seen = ''; history = recs = own = pay = null; dirty = false; refresh().catch(() => { }); },
+  again() { signInPage(); }, company(e) { signing(() => enter({ ...entry, company: e.id })); }, tester(e) { signing(async () => { await call('/api/test-login', { email: e.v }); $('#main').innerHTML = ''; await refresh(); }); }, async leaveApp() { try { await call('/api/logout', {}); } catch (x) { return toast(x.message); } try { localStorage.removeItem(KEY); } catch { } db = null; ui = {}; seen = ''; history = recs = own = pay = null; dirty = false; refresh().catch(() => { }); },
   view(e) { if ($('#dlg').open) $('#dlg').close(); ui.view = e.v; draw(); save(); scrollTo(0, 0); }, tab(e) { ui.tab = e.v; draw(); save(); }, mode() { ui.mode = ui.mode === 'staff' ? 'manager' : 'staff'; draw(); save(); scrollTo(0, 0); },
   week(e) { ui.week = +e.v ? R.add(ui.week, +e.v) : R.monday(today()); draw(); save(); }, close() { $('#dlg').close(); },
   new(e) { shiftDlg({ site: ui.site === 'all' ? (P(e.p)?.sites.find(mySite) || db.sites[0]?.id) : ui.site, role: P(e.p)?.roles[0] || db.roles[0], date: e.d, start: '09:00', end: '17:00', brk: 30, pid: e.p || null, note: '' }, true); },
@@ -428,7 +434,7 @@ const ticked = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x 
 document.addEventListener('submit', e => {
   e.preventDefault(); const t = e.target, f = t.id;
   if (f === 'emailForm') { const email = $('#email').value.trim(); signing(async () => { await call('/api/code', { email }); signInPage(email); }); }
-  else if (f === 'codeForm') signing(async () => { await call('/api/login', { email: t.dataset.email, code: $('#code').value }); $('#main').innerHTML = ''; await refresh(); });
+  else if (f === 'codeForm') signing(() => enter({ email: t.dataset.email, code: $('#code').value }));
   else if (t.dataset.f === 'site') send('saveSite', { id: t.dataset.id, name: t.elements.name.value }); else if (t.dataset.f === 'role') send('addRole', { name: t.elements.name.value });
   else if (f === 'loginForm') send('saveLogin', { fresh: !!edit.fresh, email: $('#lemail').value, role: $('#lrole').value, person: $('#lperson').value, sites: ticked('lsite') });
   else if (f === 'shiftForm') { const s = readShift(); if (edit.fresh || !db.punches.some(p => p.sid === s.id)) { if (R.blocked(db, s, s.pid)) return who(); } send('saveShift', { fresh: edit.fresh, shift: s }); }

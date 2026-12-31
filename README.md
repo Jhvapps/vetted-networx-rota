@@ -14,6 +14,8 @@ A staff rota for hospitality sites: logins, one shared database, and rules check
 
 Shifts go to each site's own staff only.
 
+**Companies are kept apart.** Every record belongs to one company, and the database itself refuses to show or change another company's, whatever the app asks for. Someone who works for two companies picks one at sign-in and only sees that one. `live/company.test.js` tries to break in and must fail.
+
 ## Employee details, payroll and sales (added 31 December 2026)
 - **Employee details:** Settings, Employees. The fields HMRC asks an employer for, plus bank and emergency contact. One at a time, or a whole list by CSV or paste
 - **Documents:** P45, P60, starter checklist, contract, right to work. PDF, JPG or PNG up to 5 MB. Staff download their own. The app stores a P45 but does not read it
