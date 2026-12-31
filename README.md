@@ -34,7 +34,7 @@ Shifts go to each site's own staff only.
 - **Tested with:** Claude Code's own connect command. The Codex steps follow its documentation and are not yet tried in Codex
 
 ## Online demo
-Runs on Vercel from this folder. `live/demo.js` puts it behind one password and a testing notice people have to accept, and starts with fresh invented staff, kept in memory only, so changes are wiped from time to time. Set `DEMO_PASSWORD` (12 characters or more) and `DEMO_SECRET` (32 or more) in Vercel, never in this repo. The agent link does not work on the demo.
+Runs on Vercel from this folder. `live/demo.js` puts it behind one password and a notice people have to agree to, and starts with fresh invented staff, kept in memory only, so changes are wiped from time to time. Set `DEMO_PASSWORD` (12 characters or more) and `DEMO_SECRET` (32 or more) in Vercel, never in this repo. The agent link does not work on the demo.
 
 ## Files
 The files below are in `live/`, apart from `logic.js` (rota rules), `styles.css` and `sample.js` (invented staff).
