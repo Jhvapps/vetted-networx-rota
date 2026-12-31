@@ -1,0 +1,21 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --ignore-scripts --omit=optional",
+  "buildCommand": "",
+  "outputDirectory": "static",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{live/**,*.js,styles.css,node_modules/{@electric-sql/pglite/dist/*,tesseract.js/dist/*,tesseract.js-core/*lstm.wasm.js,@tesseract.js-data/eng/4.0.0_best_int/*,pdfjs-dist/legacy/build/*.mjs,pdfjs-dist/wasm/*}}",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api"
+    }
+  ],
+  "regions": [
+    "lhr1"
+  ]
+}
